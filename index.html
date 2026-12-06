@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jashpur Foodies - Admin Panel</title>
+  
+  <!-- Tailwind CSS & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Firebase SDK (v10 Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #riderQrModal, #riderQrModal * { visibility: visible !important; }
+      #riderQrModal { position: absolute !important; inset: 0 !important; background: white !important; display: block !important; padding: 0 !important; }
+      #riderQrModal .qr-modal-shell { box-shadow: none !important; border: 1px solid #ddd !important; margin: 20px auto !important; }
+      #riderQrModal .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- ================= AUTH VIEW (LOGIN) ================= -->
+  <div id="authSection" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-orange-50 via-white to-slate-100">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-slate-100">
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-orange-500 text-white shadow-lg shadow-orange-500/30 mb-3 text-2xl">
+          <i class="fa-solid fa-utensils"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Jashpur Foodies</h1>
+        <p class="text-xs uppercase tracking-wider font-semibold text-orange-600 mt-1">Super Admin Console</p>
+      </div>
+
+      <div id="authError" class="hidden mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span id="authErrorMsg">Invalid email or password</span>
+      </div>
+
+      <form id="adminLoginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Admin Email</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <i class="fa-regular fa-envelope"></i>
+            </span>
+            <input type="email" id="adminEmail" required placeholder="admin@hungerfood.com" 
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition" />
+          </div>
+        </div>
+
+        <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <i class="fa-solid fa-lock"></i>
+            </span>
+            <input type="password" id="adminPassword" required placeholder="••••••••" 
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition" />
+          </div>
+        </div>
+
+        <button type="submit" id="loginBtn" 
+          class="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2">
+          <span>Sign In to Dashboard</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </form>
+      <p class="text-xs text-center text-slate-400 mt-6">Only pre-configured admin credentials in Firebase Auth console have access.</p>
+    </div>
+  </div>
+
+  <!-- ================= MAIN ADMIN DASHBOARD ================= -->
+  <div id="dashboardSection" class="hidden min-h-screen flex flex-col md:flex-row">
+    
+    <!-- SIDEBAR -->
+    <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0">
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center text-lg font-black shadow-md shadow-orange-500/40">JF</div>
+          <div>
+            <h2 class="font-extrabold text-white text-base tracking-tight leading-none">Jashpur Foodies</h2>
+            <span class="text-[10px] uppercase font-bold text-orange-400 tracking-wider">Admin Panel</span>
+          </div>
+        </div>
+        <button id="mobileMenuToggle" class="md:hidden text-slate-400 hover:text-white">
+          <i class="fa-solid fa-bars text-xl"></i>
+        </button>
+      </div>
+
+      <nav id="sidebarNav" class="hidden md:flex flex-col flex-1 p-3 space-y-1 overflow-y-auto custom-scrollbar">
+        <button onclick="switchTab('overview')" class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-chart-pie w-5 text-center text-orange-400"></i>
+          <span>Dashboard</span>
+        </button>
+        <button onclick="switchTab('restaurants')" class="nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-store w-5 text-center text-slate-400"></i>
+            <span>Restaurants</span>
+          </div>
+          <span id="badgeRestaurants" class="hidden px-2 py-0.5 text-xs font-bold rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">0</span>
+        </button>
+        <button onclick="switchTab('delivery')" class="nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-motorcycle w-5 text-center text-slate-400"></i>
+            <span>Delivery Partners</span>
+          </div>
+          <span id="badgeDelivery" class="hidden px-2 py-0.5 text-xs font-bold rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">0</span>
+        </button>
+        <button onclick="switchTab('customers')" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-users w-5 text-center text-slate-400"></i>
+          <span>Customers</span>
+          </button>
+        <button onclick="switchTab('orders')" class="nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-receipt w-5 text-center text-slate-400"></i>
+            <span>Manage Orders</span>
+          </div>
+          <span id="badgeOrders" class="hidden px-2 py-0.5 text-xs font-bold rounded-full bg-blue-500/20 text-blue-400">0</span>
+        </button>
+        <button onclick="switchTab('notifications')" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-bullhorn w-5 text-center text-slate-400"></i>
+          <span>Notifications</span>
+        </button>
+        <button onclick="switchTab('reports')" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-chart-line w-5 text-center text-slate-400"></i>
+          <span>Reports & COD</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-800">
+        <div class="flex items-center justify-between p-2 rounded-xl bg-slate-800/60">
+          <div class="flex items-center gap-2 overflow-hidden">
+            <div class="w-8 h-8 rounded-full bg-orange-600 flex items-center justify-center font-bold text-white text-xs shrink-0">
+              <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <p id="adminUserDisplay" class="text-xs truncate text-slate-200 font-medium">admin</p>
+          </div>
+          <button id="logoutBtn" title="Logout" class="text-slate-400 hover:text-red-400 transition p-1.5 rounded-lg hover:bg-slate-700">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT WRAPPER -->
+    <main class="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto custom-scrollbar">
+     <!-- TOP BAR -->
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+        <div>
+          <h1 id="pageTitle" class="text-xl font-bold text-slate-800">Dashboard Overview</h1>
+          <p class="text-xs text-slate-400">Live Realtime Jashpur Foodies Operations</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Realtime DB Active
+          </div>
+        </div>
+      </header>
+
+      <div class="p-6 space-y-6 flex-1">
+
+        <!-- ================= TAB: OVERVIEW ================= -->
+        <section id="tab-overview" class="tab-content space-y-6">
+          <!-- STAT CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-bag-shopping"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Orders</p>
+                <h3 id="statTotalOrders" class="text-2xl font-extrabold text-slate-800">0</h3>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-indian-rupee-sign"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">COD Revenue</p>
+                <h3 id="statCodRevenue" class="text-2xl font-extrabold text-slate-800">₹0</h3>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-store"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Restaurants</p>
+                <h3 id="statTotalRestaurants" class="text-2xl font-extrabold text-slate-800">0</h3>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-motorcycle"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Riders</p>
+                <h3 id="statTotalRiders" class="text-2xl font-extrabold text-slate-800">0</h3>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-users"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Customers</p>
+                <h3 id="statTotalCustomers" class="text-2xl font-extrabold text-slate-800">0</h3>
+              </div>
+            </div>
+
+          </div>
+           <!-- RECENT ORDERS SNAPSHOT -->
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">Live Active Orders</h2>
+                <p class="text-xs text-slate-400">Realtime incoming orders stream</p>
+              </div>
+              <button onclick="switchTab('orders')" class="text-xs font-bold text-orange-600 hover:text-orange-700">View All</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm text-slate-600">
+                <thead class="bg-slate-50 text-slate-400 text-xs uppercase font-bold tracking-wider">
+                  <tr>
+                    <th class="p-3.5 pl-6">Order ID</th>
+                    <th class="p-3.5">Customer / Phone</th>
+                    <th class="p-3.5">Items</th>
+                    <th class="p-3.5">Total (COD)</th>
+                    <th class="p-3.5">Status</th>
+                    <th class="p-3.5 pr-6 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewOrdersTable" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="6" class="text-center py-6 text-slate-400 text-xs">No orders recorded yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: RESTAURANTS ================= -->
+        <section id="tab-restaurants" class="tab-content hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">Restaurant Approvals & Management</h2>
+                <p class="text-xs text-slate-400">Review pending registrations and toggle access</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="text" id="restaurantSearch" placeholder="Search restaurant..." oninput="filterRestaurants()"
+                  class="text-xs px-3 py-2 border rounded-xl border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500 w-48 sm:w-64" />
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm text-slate-600">
+                <thead class="bg-slate-50 text-slate-400 text-xs uppercase font-bold tracking-wider">
+                  <tr>
+                    <th class="p-3.5 pl-6">Restaurant</th>
+                    <th class="p-3.5">Email</th>
+                    <th class="p-3.5">Cuisine</th>
+                    <th class="p-3.5">Address</th>
+                    <th class="p-3.5">Status</th>
+                    <th class="p-3.5 pr-6 text-right">Approval Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="restaurantsTable" class="divide-y divide-slate-100">
+                  <tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Loading restaurants...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: DELIVERY PARTNERS ================= -->
+        <section id="tab-delivery" class="tab-content hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">Delivery Boys Approvals</h2>
+                <p class="text-xs text-slate-400">Approve riders before they can accept deliveries</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="text" id="deliverySearch" placeholder="Search delivery partner..." oninput="filterDelivery()"
+                  class="text-xs px-3 py-2 border rounded-xl border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500 w-48 sm:w-64" />
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm text-slate-600">
+                <thead class="bg-slate-50 text-slate-400 text-xs uppercase font-bold tracking-wider">
+                  <tr>
+                  <th class="p-3.5 pl-6">Rider Name</th>
+                    <th class="p-3.5">Email / Phone</th>
+                    <th class="p-3.5">Vehicle</th>
+                    <th class="p-3.5">Online Status</th>
+                    <th class="p-3.5">Approval Status</th>
+                    <th class="p-3.5 pr-6 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="deliveryTable" class="divide-y divide-slate-100">
+                  <tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Loading delivery partners...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: CUSTOMERS ================= -->
+        <section id="tab-customers" class="tab-content hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">Registered Customers</h2>
+                <p class="text-xs text-slate-400">Customer directory (/customers)</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm text-slate-600">
+                <thead class="bg-slate-50 text-slate-400 text-xs uppercase font-bold tracking-wider">
+                  <tr>
+                    <th class="p-3.5 pl-6">Customer Name</th>
+                    <th class="p-3.5">Email</th>
+                    <th class="p-3.5">Phone</th>
+                    <th class="p-3.5">Delivery Address</th>
+                    <th class="p-3.5 pr-6 text-right">UID</th>
+                  </tr>
+                </thead>
+                <tbody id="customersTable" class="divide-y divide-slate-100">
+                  <tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Loading customers...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: ORDERS MANAGEMENT ================= -->
+        <section id="tab-orders" class="tab-content hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">All Orders Management</h2>
+                <p class="text-xs text-slate-400">Monitor status, reassign riders or cancel orders</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="orderStatusFilter" onchange="renderOrdersTable()" 
+                  class="text-xs px-3 py-2 border rounded-xl border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                  <option value="ALL">All Statuses</option>
+                  <option value="PLACED">PLACED</option>
+                  <option value="ACCEPTED">ACCEPTED</option>
+                  <option value="PREPARING">PREPARING</option>
+                  <option value="READY_FOR_PICKUP">READY_FOR_PICKUP</option>
+                  <option value="PICKED_UP">PICKED_UP</option>
+                  <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY</option>
+                  <option value="DELIVERED">DELIVERED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+                <button onclick="clearCompletedCancelledOrders()" class="text-xs px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 font-bold">
+                  <i class="fa-solid fa-trash-can mr-1"></i> Clear Completed / Cancelled
+                </button>
+                 </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm text-slate-600">
+                <thead class="bg-slate-50 text-slate-400 text-xs uppercase font-bold tracking-wider">
+                  <tr>
+                    <th class="p-3.5 pl-6">Order Details</th>
+                    <th class="p-3.5">Restaurant</th>
+                    <th class="p-3.5">Assigned Rider</th>
+                    <th class="p-3.5">Amount (COD)</th>
+                    <th class="p-3.5">Status</th>
+                    <th class="p-3.5 pr-6 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersFullTable" class="divide-y divide-slate-100">
+                  <tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Loading orders...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: NOTIFICATIONS ================= -->
+        <section id="tab-notifications" class="tab-content hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 max-w-2xl">
+            <h2 class="text-base font-bold text-slate-800 mb-1">Broadcast System Notification</h2>
+            <p class="text-xs text-slate-400 mb-4">Post platform alerts stored in /admin/notifications</p>
+            <form id="notificationForm" class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Message Content</label>
+                <textarea id="notificationMsg" required rows="3" placeholder="e.g. Heavy rain alert: Food deliveries might be delayed by 20 mins."
+                  class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"></textarea>
+              </div>
+               <button type="submit" class="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Publish Notification</span>
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <h2 class="text-base font-bold text-slate-800 mb-3">Published Notifications</h2>
+            <div id="notificationsList" class="space-y-3">
+              <p class="text-xs text-slate-400">Loading notifications...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: REPORTS ================= -->
+        <section id="tab-reports" class="tab-content hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- COD TOTALS -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+              <h2 class="text-base font-bold text-slate-800 mb-2">Cash on Delivery (COD) Summary</h2>
+              <p class="text-xs text-slate-400 mb-4">All deliveries are Cash On Delivery</p>
+              
+              <div class="space-y-3">
+                <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-between">
+                  <span class="text-sm font-semibold text-emerald-800">Delivered & Collected COD</span>
+                  <span id="reportCollectedCod" class="text-xl font-black text-emerald-600">₹0</span>
+                </div>
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-between">
+                  <span class="text-sm font-semibold text-amber-800">In-Transit / Pending COD</span>
+                  <span id="reportPendingCod" class="text-xl font-black text-amber-600">₹0</span>
+                </div>
+                <div class="p-4 rounded-xl bg-red-50 border border-red-100 flex items-center justify-between">
+                  <span class="text-sm font-semibold text-red-800">Cancelled COD Value</span>
+                  <span id="reportCancelledCod" class="text-xl font-black text-red-600">₹0</span>
+                </div>
+              </div>
+            </div>
+            <!-- TOP RESTAURANTS -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+              <h2 class="text-base font-bold text-slate-800 mb-2">Top Performing Restaurants</h2>
+              <p class="text-xs text-slate-400 mb-4">Ranked by volume of completed orders</p>
+              <div id="topRestaurantsList" class="space-y-2">
+                <p class="text-xs text-slate-400">Calculating analytics...</p>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= REASSIGN RIDER MODAL ================= -->
+  <div id="reassignModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-800">Reassign Delivery Boy</h3>
+        <button onclick="closeReassignModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Select an approved delivery boy to assign to order <span id="modalOrderIdSpan" class="font-bold text-slate-800"></span></p>
+      
+      <input type="hidden" id="modalOrderId" />
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Select Delivery Partner</label>
+        <select id="modalRiderSelect" class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+          <option value="">-- Choose Rider --</option>
+        </select>
+      </div>
+      <div class="flex gap-2 justify-end pt-2">
+        <button onclick="closeReassignModal()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+        <button onclick="confirmReassignRider()" class="px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl transition shadow">Confirm Reassign</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DELIVERY PARTNER ID / QR MODAL ================= -->
+  <div id="riderQrModal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
+    <div class="qr-modal-shell bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between mb-4 no-print">
+        <div>
+          <h3 class="font-extrabold text-lg text-slate-900">Delivery Partner ID</h3>
+          <p class="text-xs text-slate-500">Scan QR to view verified partner details</p>
+        </div>
+        <button onclick="closeRiderQrModal()" class="text-slate-400 hover:text-slate-700 p-2" aria-label="Close"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="riderIdCard" class="border-2 border-slate-200 rounded-2xl overflow-hidden">
+        <div class="bg-red-600 text-white px-5 py-4 flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-white text-red-600 flex items-center justify-center font-black text-lg">JF</div>
+          <div><p class="font-extrabold tracking-wide">JASHPUR FOODIES</p><p class="text-[10px] uppercase tracking-[0.2em] text-red-100">Delivery Partner Identity Card</p></div>
+        </div>
+        <div class="p-5 flex gap-4 items-center">
+          <div class="flex-1 min-w-0">
+            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Delivery Partner</p>
+            <h4 id="qrRiderName" class="text-xl font-extrabold text-slate-900 break-words">Rider Name</h4>
+            <p class="text-xs text-slate-500 mt-2">Partner ID</p>
+            <p id="qrRiderUid" class="font-mono text-xs font-bold text-red-600 break-all">-</p>
+            <div class="mt-3 space-y-1 text-xs text-slate-700">
+              <p><strong>Phone:</strong> <span id="qrRiderPhone">-</span></p>
+              <p><strong>Email:</strong> <span id="qrRiderEmail" class="break-all">-</span></p>
+              <p><strong>Vehicle:</strong> <span id="qrRiderVehicle">-</span></p>
+            </div>
+          </div>
+          <div class="shrink-0 text-center">
+            <div id="riderQrCode" class="bg-white p-2 border border-slate-200 rounded-xl inline-block"></div>
+            <p class="text-[9px] text-slate-500 mt-1 font-semibold">SCAN TO VERIFY</p>
+          </div>
+        </div>
+        <div class="bg-slate-50 border-t border-slate-200 px-5 py-2 flex justify-between text-[9px] text-slate-500"><span>Official Partner ID</span><span>Jashpur Foodies</span></div>
+      </div>
+      <p class="text-[11px] text-slate-500 mt-3 no-print">QR में partner ID, नाम, मोबाइल, ईमेल और वाहन की जानकारी होगी। यह कार्ड केवल अधिकृत उपयोग के लिए है।</p>
+      <div class="flex flex-wrap gap-2 mt-5 no-print">
+        <button onclick="downloadRiderQr()" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"><i class="fa-solid fa-download mr-1"></i> Download QR</button>
+        <button onclick="window.print()" class="flex-1 px-3 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700"><i class="fa-solid fa-print mr-1"></i> Print ID Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FIREBASE & APP LOGIC ================= -->
+  <script>
+    // --- 1. FIREBASE CONFIGURATION ---
+    // Replace with your Firebase Project Credentials
+    const firebaseConfig = {
+  apiKey: "AIzaSyAOxCuCZUMtrU4RN4eW5SrUZ5FvIbOh5PI",
+  authDomain: "khana-khazana-279b1.firebaseapp.com",
+  databaseURL: "https://khana-khazana-279b1-default-rtdb.firebaseio.com",
+  projectId: "khana-khazana-279b1",
+  storageBucket: "khana-khazana-279b1.firebasestorage.app",
+  messagingSenderId: "580734751511",
+  appId: "1:580734751511:web:135d0f30ec5dddca8c5d52"
+};
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    // In-memory data store for reactivity
+    let state = {
+      restaurants: {},
+      deliveryPartners: {},
+      customers: {},
+      orders: {},
+      notifications: {}
+    };
+
+    // --- 2. AUTHENTICATION (STRICTLY ISOLATED) ---
+    // As instructed: Any successful signInWithEmailAndPassword directly accesses Admin.
+    // Invalid credentials show error. No DB node checked for Admin credentials.
+    auth.onAuthStateChanged((user) => {
+      const authSection = document.getElementById("authSection");
+      const dashboardSection = document.getElementById("dashboardSection");
+      if (user) {
+        authSection.classList.add("hidden");
+        dashboardSection.classList.remove("hidden");
+        document.getElementById("adminUserDisplay").innerText = user.email;
+        initRealtimeListeners();
+      } else {
+        authSection.classList.remove("hidden");
+        dashboardSection.classList.add("hidden");
+        detachListeners();
+      }
+    });
+
+    document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("adminEmail").value.trim();
+      const pass = document.getElementById("adminPassword").value.trim();
+      const errBox = document.getElementById("authError");
+      const errMsg = document.getElementById("authErrorMsg");
+      const btn = document.getElementById("loginBtn");
+
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Authenticating...`;
+
+      auth.signInWithEmailAndPassword(email, pass)
+        .then(() => {
+          btn.innerHTML = `<span>Sign In to Dashboard</span><i class="fa-solid fa-arrow-right text-xs"></i>`;
+          btn.disabled = false;
+        })
+        .catch((error) => {
+          btn.disabled = false;
+          btn.innerHTML = `<span>Sign In to Dashboard</span><i class="fa-solid fa-arrow-right text-xs"></i>`;
+          errMsg.innerText = error.message || "Invalid Admin email or password.";
+          errBox.classList.remove("hidden");
+        });
+    });
+     document.getElementById("logoutBtn").addEventListener("click", () => {
+      if (confirm("Are you sure you want to sign out from Admin Panel?")) {
+        auth.signOut();
+      }
+    });
+
+    // Mobile nav toggle
+    document.getElementById("mobileMenuToggle").addEventListener("click", () => {
+      document.getElementById("sidebarNav").classList.toggle("hidden");
+    });
+
+    // --- 3. TAB NAVIGATION ---
+    const tabTitles = {
+      overview: "Dashboard Overview",
+      restaurants: "Restaurant Partners",
+      delivery: "Delivery Boys Network",
+      customers: "Registered Customers",
+      orders: "Orders Control Center",
+      notifications: "Announcements & Alerts",
+      reports: "COD Reports & Analytics"
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.remove("hidden");
+
+      document.querySelectorAll(".nav-item").forEach(item => {
+        item.classList.remove("bg-slate-800", "text-white");
+      });
+
+      // Highlight active button
+      event?.currentTarget?.classList?.add("bg-slate-800", "text-white");
+      document.getElementById("pageTitle").innerText = tabTitles[tabId] || "Admin Console";
+    }
+     // --- 4. REALTIME DATABASE LISTENERS ---
+    let listeners = [];
+
+    function initRealtimeListeners() {
+      // 1. Restaurants listener
+      const rRef = db.ref("restaurants");
+      rRef.on("value", (snap) => {
+        state.restaurants = snap.val() || {};
+        renderRestaurants();
+        updateStats();
+      });
+      listeners.push(rRef);
+
+      // 2. Delivery partners listener
+      const dRef = db.ref("deliveryPartners");
+      dRef.on("value", (snap) => {
+        state.deliveryPartners = snap.val() || {};
+        renderDeliveryPartners();
+        updateStats();
+      });
+      listeners.push(dRef);
+
+      // 3. Customers listener
+      const cRef = db.ref("customers");
+      cRef.on("value", (snap) => {
+        state.customers = snap.val() || {};
+        renderCustomers();
+        updateStats();
+      });
+      listeners.push(cRef);
+
+      // 4. Orders listener
+      const oRef = db.ref("orders");
+      oRef.on("value", (snap) => {
+        state.orders = snap.val() || {};
+        renderOrdersTable();
+        renderOverviewOrders();
+        updateStats();
+        renderReports();
+      });
+      listeners.push(oRef);
+
+      // 5. Notifications listener
+      const nRef = db.ref("admin/notifications");
+      nRef.on("value", (snap) => {
+        state.notifications = snap.val() || {};
+        renderNotifications();
+      });
+      listeners.push(nRef);
+    }
+
+    function detachListeners() {
+      listeners.forEach(ref => ref.off());
+      listeners = [];
+    }
+    // --- 5. RENDER OVERVIEW & STATS ---
+    function updateStats() {
+      const orderKeys = Object.keys(state.orders);
+      const restaurantKeys = Object.keys(state.restaurants);
+      const deliveryKeys = Object.keys(state.deliveryPartners);
+      const customerKeys = Object.keys(state.customers);
+
+      // Total orders
+      document.getElementById("statTotalOrders").innerText = orderKeys.length;
+      document.getElementById("statTotalRestaurants").innerText = restaurantKeys.length;
+      document.getElementById("statTotalRiders").innerText = deliveryKeys.length;
+      document.getElementById("statTotalCustomers").innerText = customerKeys.length;
+
+      // Pending restaurant approvals
+      const pendingRest = restaurantKeys.filter(k => !state.restaurants[k]?.approved).length;
+      const badgeR = document.getElementById("badgeRestaurants");
+      if (pendingRest > 0) {
+        badgeR.innerText = pendingRest;
+        badgeR.classList.remove("hidden");
+      } else {
+        badgeR.classList.add("hidden");
+      }
+
+      // Pending delivery boy approvals
+      const pendingDel = deliveryKeys.filter(k => !state.deliveryPartners[k]?.approved).length;
+      const badgeD = document.getElementById("badgeDelivery");
+      if (pendingDel > 0) {
+        badgeD.innerText = pendingDel;
+        badgeD.classList.remove("hidden");
+      } else {
+        badgeD.classList.add("hidden");
+      }
+
+      // Active orders count for badge
+      const activeOrdersCount = orderKeys.filter(k => {
+        const s = state.orders[k]?.status;
+        return s && s !== "DELIVERED" && s !== "CANCELLED";
+      }).length;
+      const badgeO = document.getElementById("badgeOrders");
+      if (activeOrdersCount > 0) {
+        badgeO.innerText = activeOrdersCount;
+        badgeO.classList.remove("hidden");
+      } else {
+        badgeO.classList.add("hidden");
+      }
+      // Delivered COD Total
+      let deliveredCod = 0;
+      orderKeys.forEach(k => {
+        const order = state.orders[k];
+        if (order.status === "DELIVERED") {
+          deliveredCod += Number(order.totalAmount || 0);
+        }
+      });
+      document.getElementById("statCodRevenue").innerText = `₹${deliveredCod.toLocaleString()}`;
+    }
+
+    // --- 6. RESTAURANTS MODULE ---
+    function renderRestaurants() {
+      const tbody = document.getElementById("restaurantsTable");
+      const list = Object.entries(state.restaurants);
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No restaurants registered yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(([uid, r]) => {
+        const isApproved = !!r.approved;
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5 pl-6 font-bold text-slate-900">${escapeHtml(r.name || "Unnamed")}</td>
+            <td class="p-3.5 text-xs text-slate-500">${escapeHtml(r.email || "N/A")}</td>
+            <td class="p-3.5 text-xs text-slate-600">${escapeHtml(r.cuisine || "Multi-cuisine")}</td>
+            <td class="p-3.5 text-xs text-slate-500 max-w-xs truncate">${escapeHtml(r.address || "N/A")}</td>
+            <td class="p-3.5">
+              ${isApproved 
+                ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Approved</span>' 
+                : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending Approval</span>'}
+            </td>
+            <td class="p-3.5 pr-6 text-right space-x-2">
+              ${!isApproved 
+                ? `<button onclick="setRestaurantApproval('${uid}', true)" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shadow-sm">Approve</button>`
+                : `<button onclick="setRestaurantApproval('${uid}', false)" class="px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg transition border border-red-200">Revoke</button>`
+              }
+            </td>
+          </tr>
+          `;
+      }).join('');
+    }
+
+    function setRestaurantApproval(uid, status) {
+      db.ref(`restaurants/${uid}`).update({ approved: status })
+        .then(() => alert(`Restaurant status changed to ${status ? "Approved" : "Rejected/Pending"}`))
+        .catch(err => alert("Error: " + err.message));
+    }
+
+    function filterRestaurants() {
+      const q = document.getElementById("restaurantSearch").value.toLowerCase();
+      const rows = document.querySelectorAll("#restaurantsTable tr");
+      rows.forEach(r => {
+        r.style.display = r.innerText.toLowerCase().includes(q) ? "" : "none";
+      });
+    }
+
+    // --- 7. DELIVERY PARTNERS MODULE ---
+    function renderDeliveryPartners() {
+      const tbody = document.getElementById("deliveryTable");
+      const list = Object.entries(state.deliveryPartners);
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No delivery partners registered yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(([uid, d]) => {
+        const isApproved = !!d.approved;
+        const isOnline = !!d.online;
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5 pl-6 font-bold text-slate-900">${escapeHtml(d.name || "Delivery Boy")}</td>
+            <td class="p-3.5 text-xs text-slate-500">${escapeHtml(d.email || "N/A")} <br><span class="text-slate-400">${escapeHtml(d.phone || "")}</span></td>
+            <td class="p-3.5 text-xs text-slate-600">${escapeHtml(d.vehicle || "Bike")}</td>
+            <td class="p-3.5">
+              ${isOnline 
+                ? '<span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online</span>' 
+                : '<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400"><span class="w-2 h-2 rounded-full bg-slate-300"></span> Offline</span>'}
+            </td>
+            <td class="p-3.5">
+              ${isApproved 
+                ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Approved</span>' 
+                : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending Approval</span>'}
+            </td>
+            <td class="p-3.5 pr-6 text-right whitespace-nowrap space-x-1">
+              <button onclick="openRiderQrModal('${uid}')" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-lg border border-blue-200 transition" title="Generate ID and QR"><i class="fa-solid fa-qrcode mr-1"></i> ID / QR</button>
+              ${!isApproved 
+                ? `<button onclick="setDeliveryApproval('${uid}', true)" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shadow-sm">Approve</button>`
+                : `<button onclick="setDeliveryApproval('${uid}', false)" class="px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg transition border border-red-200">Suspend</button>`
+              }
+            </td>
+          </tr>
+          `;
+      }).join('');
+    }
+
+    // --- Delivery partner ID card and QR generation ---
+    let activeRiderQrPayload = "";
+    function openRiderQrModal(uid) {
+      const rider = state.deliveryPartners[uid];
+      if (!rider) {
+        alert("Delivery partner details not found.");
+        return;
+      }
+      if (typeof QRCode === "undefined") {
+        alert("QR library load nahi hui. Internet connection check karke page reload karein.");
+        return;
+      }
+
+      const details = {
+        type: "JASHPUR_FOODIES_DELIVERY_PARTNER",
+        partnerId: uid,
+        name: rider.name || "Delivery Partner",
+        phone: rider.phone || "Not provided",
+        email: rider.email || "Not provided",
+        vehicle: rider.vehicle || "Bike"
+      };
+      activeRiderQrPayload = JSON.stringify(details);
+      document.getElementById("qrRiderName").textContent = details.name;
+      document.getElementById("qrRiderUid").textContent = uid;
+      document.getElementById("qrRiderPhone").textContent = details.phone;
+      document.getElementById("qrRiderEmail").textContent = details.email;
+      document.getElementById("qrRiderVehicle").textContent = details.vehicle;
+
+      const qrBox = document.getElementById("riderQrCode");
+      qrBox.innerHTML = "";
+      new QRCode(qrBox, {
+        text: activeRiderQrPayload,
+        width: 116,
+        height: 116,
+        colorDark: "#0f172a",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      const modal = document.getElementById("riderQrModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeRiderQrModal() {
+      const modal = document.getElementById("riderQrModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function downloadRiderQr() {
+      const qrBox = document.getElementById("riderQrCode");
+      const canvas = qrBox.querySelector("canvas");
+      const img = qrBox.querySelector("img");
+      const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
+      if (!dataUrl) {
+        alert("QR code abhi ready nahi hai. Dobara try karein.");
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = "Jashpur-Foodies-Delivery-Partner-QR.png";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    function setDeliveryApproval(uid, status) {
+      db.ref(`deliveryPartners/${uid}`).update({ approved: status })
+        .then(() => alert(`Delivery partner status updated to ${status ? "Approved" : "Suspended"}`))
+        .catch(err => alert("Error: " + err.message));
+    }
+
+    function filterDelivery() {
+      const q = document.getElementById("deliverySearch").value.toLowerCase();
+      const rows = document.querySelectorAll("#deliveryTable tr");
+      rows.forEach(r => {
+        r.style.display = r.innerText.toLowerCase().includes(q) ? "" : "none";
+      });
+    }
+
+    // --- 8. CUSTOMERS MODULE ---
+    function renderCustomers() {
+      const tbody = document.getElementById("customersTable");
+      const list = Object.entries(state.customers);
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">No customers found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(([uid, c]) => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="p-3.5 pl-6 font-bold text-slate-900">${escapeHtml(c.name || "Customer")}</td>
+          <td class="p-3.5 text-xs text-slate-500">${escapeHtml(c.email || "N/A")}</td>
+          <td class="p-3.5 text-xs text-slate-600">${escapeHtml(c.phone || "N/A")}</td>
+          <td class="p-3.5 text-xs text-slate-500 max-w-xs truncate">${escapeHtml(c.address || "N/A")}</td>
+          <td class="p-3.5 pr-6 text-right font-mono text-[10px] text-slate-400">${uid.substring(0, 10)}...</td>
+        </tr>
+      `).join('');
+    }
+     // --- 9. ORDERS MODULE & REASSIGNMENT ---
+    const statusBadges = {
+      PLACED: "bg-blue-50 text-blue-700 border-blue-200",
+      ACCEPTED: "bg-sky-50 text-sky-700 border-sky-200",
+      PREPARING: "bg-yellow-50 text-yellow-800 border-yellow-200",
+      READY_FOR_PICKUP: "bg-purple-50 text-purple-700 border-purple-200",
+      PICKED_UP: "bg-indigo-50 text-indigo-700 border-indigo-200",
+      OUT_FOR_DELIVERY: "bg-orange-50 text-orange-700 border-orange-200",
+      DELIVERED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      CANCELLED: "bg-red-50 text-red-700 border-red-200"
+    };
+
+    // Permanently removes only terminal orders; active/payment-pending orders are preserved.
+    async function clearCompletedCancelledOrders() {
+      const terminalStatuses = new Set(["DELIVERED", "CANCELLED", "COMPLETED", "PICKED_UP"]);
+      const matches = Object.entries(state.orders || {}).filter(([_, order]) =>
+        terminalStatuses.has(String(order?.status || "").trim().toUpperCase())
+      );
+      if (!matches.length) {
+        alert("No completed or cancelled orders found.");
+        return;
+      }
+      const preview = matches.slice(0, 8).map(([id, order]) =>
+        "#" + id.substring(0, 8) + " (" + order.status + ")"
+      ).join("\\n");
+      const extra = matches.length > 8 ? `\\n...and ${matches.length - 8} more` : "";
+      if (!confirm(`Delete ${matches.length} completed/cancelled orders permanently?\\n\\n${preview}${extra}\\n\\nActive and PAYMENT_PENDING orders will not be deleted. Ensure you have a backup.`)) return;
+      try {
+        const updates = {};
+        matches.forEach(([id]) => { updates[`orders/${id}`] = null; });
+        await db.ref().update(updates);
+        alert(`${matches.length} completed/cancelled orders deleted.`);
+      } catch (error) {
+        console.error("Order cleanup failed:", error);
+        alert("Could not delete orders: " + (error.message || "permission denied"));
+      }
+    }
+
+    function renderOrdersTable() {
+      const tbody = document.getElementById("ordersFullTable");
+      const filter = document.getElementById("orderStatusFilter").value;
+      const list = Object.entries(state.orders).sort((a,b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+
+      const filtered = filter === "ALL" ? list : list.filter(([_, o]) => o.status === filter);
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No orders matching filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(([orderId, o]) => {
+        const restName = state.restaurants[o.restaurantId]?.name || "Unknown Rest.";
+        const riderName = state.deliveryPartners[o.deliveryUid]?.name || "Not Assigned";
+        const badgeClass = statusBadges[o.status] || "bg-slate-100 text-slate-700 border-slate-200";
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5 pl-6">
+              <span class="font-mono font-bold text-xs text-slate-800">#${orderId.substring(0, 8)}</span>
+              <p class="text-xs text-slate-500">${escapeHtml(o.phone || "")}</p>
+              ${o.locationLink ? `<a href="${escapeHtml(o.locationLink)}" target="_blank" class="text-[11px] text-blue-600 hover:underline flex items-center gap-1 mt-0.5"><i class="fa-solid fa-map-pin"></i> Live Location Link</a>` : ''}
+            </td>
+            <td class="p-3.5 text-xs font-semibold text-slate-800">${escapeHtml(restName)}</td>
+            <td class="p-3.5 text-xs text-slate-600">
+              <span class="inline-flex items-center gap-1">
+                <i class="fa-solid fa-person-biking text-slate-400"></i> ${escapeHtml(riderName)}
+              </span>
+            </td>
+             <td class="p-3.5 font-bold text-slate-900">₹${Number(o.totalAmount || 0)} <span class="text-[10px] text-orange-600 font-bold">COD</span></td>
+            <td class="p-3.5">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}">
+                ${o.status || "PLACED"}
+              </span>
+            </td>
+            <td class="p-3.5 pr-6 text-right space-x-1">
+              <button onclick="openReassignModal('${orderId}', '${o.deliveryUid || ''}')" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition" title="Reassign Delivery Partner">
+                <i class="fa-solid fa-motorcycle"></i> Reassign
+              </button>
+              ${o.status !== "CANCELLED" && o.status !== "DELIVERED" ? `
+                <button onclick="cancelOrder('${orderId}')" class="px-2.5 py-1 text-xs bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-lg transition border border-red-200" title="Cancel Order">
+                  Cancel
+                </button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderOverviewOrders() {
+      const tbody = document.getElementById("overviewOrdersTable");
+      const list = Object.entries(state.orders)
+        .sort((a,b) => (b[1].createdAt || 0) - (a[1].createdAt || 0))
+        .slice(0, 5);
+        
+        if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No orders recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(([orderId, o]) => {
+        const badgeClass = statusBadges[o.status] || "bg-slate-100 text-slate-700 border-slate-200";
+        const itemsSummary = (o.items && Array.isArray(o.items)) ? o.items.map(i => `${i.name} (x${i.quantity || 1})`).join(", ") : "Items N/A";
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5 pl-6 font-mono font-bold text-xs text-slate-800">#${orderId.substring(0, 8)}</td>
+            <td class="p-3.5 text-xs text-slate-700 font-medium">${escapeHtml(o.phone || "No Phone")}</td>
+            <td class="p-3.5 text-xs text-slate-500 max-w-xs truncate">${escapeHtml(itemsSummary)}</td>
+            <td class="p-3.5 text-xs font-bold text-slate-900">₹${Number(o.totalAmount || 0)} <span class="text-[10px] text-orange-600">COD</span></td>
+            <td class="p-3.5">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}">
+                ${o.status || "PLACED"}
+              </span>
+            </td>
+            <td class="p-3.5 pr-6 text-right">
+              <button onclick="switchTab('orders')" class="text-xs font-bold text-orange-600 hover:text-orange-700">Manage</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function cancelOrder(orderId) {
+      if (confirm(`Are you sure you want to cancel order #${orderId.substring(0, 8)}?`)) {
+        db.ref(`orders/${orderId}`).update({
+          status: "CANCELLED",
+          updatedAt: Date.now()
+        }).then(() => alert("Order marked as CANCELLED"));
+      }
+    }
+    
+    // Modal Reassignment
+    function openReassignModal(orderId, currentDeliveryUid) {
+      document.getElementById("modalOrderId").value = orderId;
+      document.getElementById("modalOrderIdSpan").innerText = `#${orderId.substring(0, 8)}`;
+      
+      const select = document.getElementById("modalRiderSelect");
+      select.innerHTML = '<option value="">-- Choose Rider --</option>';
+
+      // Populate only approved delivery partners
+      Object.entries(state.deliveryPartners).forEach(([uid, d]) => {
+        if (d.approved) {
+          const opt = document.createElement("option");
+          opt.value = uid;
+          opt.innerText = `${d.name || "Delivery Partner"} (${d.phone || "No phone"}) ${d.online ? '• Online' : '• Offline'}`;
+          if (uid === currentDeliveryUid) opt.selected = true;
+          select.appendChild(opt);
+        }
+      });
+
+      document.getElementById("reassignModal").classList.remove("hidden");
+    }
+
+    function closeReassignModal() {
+      document.getElementById("reassignModal").classList.add("hidden");
+    }
+
+    function confirmReassignRider() {
+      const orderId = document.getElementById("modalOrderId").value;
+      const riderUid = document.getElementById("modalRiderSelect").value;
+
+      if (!riderUid) {
+        alert("Please select a delivery partner to assign.");
+        return;
+      }
+       db.ref(`orders/${orderId}`).update({
+        deliveryUid: riderUid,
+        updatedAt: Date.now()
+      }).then(() => {
+        alert("Delivery partner assigned successfully!");
+        closeReassignModal();
+      }).catch(err => alert("Error: " + err.message));
+    }
+
+    // --- 10. NOTIFICATIONS MODULE ---
+    document.getElementById("notificationForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const msgInput = document.getElementById("notificationMsg");
+      const message = msgInput.value.trim();
+
+      if (!message) return;
+
+      const newRef = db.ref("admin/notifications").push();
+      newRef.set({
+        message: message,
+        createdAt: Date.now()
+      }).then(() => {
+        msgInput.value = "";
+        alert("Broadcast notification sent successfully!");
+      }).catch(err => alert("Error: " + err.message));
+    });
+
+    function renderNotifications() {
+      const container = document.getElementById("notificationsList");
+      const list = Object.entries(state.notifications)
+        .sort((a,b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+
+      if (!list.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400">No broadcast messages yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(([id, n]) => {
+        const time = n.createdAt ? new Date(n.createdAt).toLocaleString() : "";
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50 flex items-start justify-between gap-4">
+            <div>
+              <p class="text-sm font-medium text-slate-800">${escapeHtml(n.message)}</p>
+              <span class="text-[11px] text-slate-400">${time}</span>
+            </div>
+            <button onclick="deleteNotification('${id}')" class="text-slate-400 hover:text-red-500 text-xs p-1" title="Delete">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+     function deleteNotification(id) {
+      if (confirm("Delete this notification?")) {
+        db.ref(`admin/notifications/${id}`).remove();
+      }
+    }
+
+    // --- 11. REPORTS MODULE (COD TOTALS & TOP RESTAURANTS) ---
+    function renderReports() {
+      let collected = 0;
+      let pending = 0;
+      let cancelled = 0;
+      const restStats = {}; // { restId: { count: 0, revenue: 0 } }
+
+      Object.values(state.orders).forEach(o => {
+        const amt = Number(o.totalAmount || 0);
+        if (o.status === "DELIVERED") {
+          collected += amt;
+          if (o.restaurantId) {
+            if (!restStats[o.restaurantId]) restStats[o.restaurantId] = { count: 0, revenue: 0 };
+            restStats[o.restaurantId].count++;
+            restStats[o.restaurantId].revenue += amt;
+          }
+        } else if (o.status === "CANCELLED") {
+          cancelled += amt;
+        } else {
+          pending += amt;
+        }
+      });
+
+      document.getElementById("reportCollectedCod").innerText = `₹${collected.toLocaleString()}`;
+      document.getElementById("reportPendingCod").innerText = `₹${pending.toLocaleString()}`;
+      document.getElementById("reportCancelledCod").innerText = `₹${cancelled.toLocaleString()}`;
+
+      // Top restaurants list
+      const topList = Object.entries(restStats)
+        .sort((a,b) => b[1].revenue - a[1].revenue)
+        .slice(0, 5);
+
+      const topContainer = document.getElementById("topRestaurantsList");
+      if (!topList.length) {
+        topContainer.innerHTML = `<p class="text-xs text-slate-400">No completed orders yet to generate restaurant rankings.</p>`;
+        return;
+      }
+      topContainer.innerHTML = topList.map(([restId, data], idx) => {
+        const name = state.restaurants[restId]?.name || "Restaurant (" + restId.substring(0, 6) + ")";
+        return `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded-full bg-orange-100 text-orange-700 font-bold text-xs flex items-center justify-center">#${idx+1}</span>
+              <div>
+                <p class="text-sm font-bold text-slate-800">${escapeHtml(name)}</p>
+                <p class="text-xs text-slate-400">${data.count} Delivered Orders</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="text-sm font-black text-slate-800">₹${data.revenue.toLocaleString()}</span>
+              <p class="text-[10px] text-slate-400 uppercase font-semibold">Volume</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- 12. UTILITY ---
+    function escapeHtml(string) {
+      if (!string) return '';
+      return String(string)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+    
+
+
+
+
+
+
+
+
+
+
+      
+
+            
+
+
+                
+
+            
